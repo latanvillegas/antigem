@@ -1,8 +1,10 @@
 package ai.antigem.ui.browser
 
 import android.content.ActivityNotFoundException
-import android.content.Intent
 import android.net.Uri
+import androidx.browser.customtabs.CustomTabsClient
+import androidx.browser.customtabs.CustomTabsIntent
+import ai.antigem.i18n.L
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,8 +23,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
 /**
- * Launches official chat websites in an external handler. Never loads account
- * sessions in AntiGem's agent-controlled WebView or reads authentication data.
+ * Opens official chats in browser-owned Custom Tabs in this app's navigation flow.
+ * Browser credentials remain in the browser, outside the agent-controlled WebView.
  */
 @Composable
 internal fun AiWebHub() {
@@ -32,9 +34,9 @@ internal fun AiWebHub() {
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Text("AI Web Hub", style = MaterialTheme.typography.titleMedium)
+        Text(L.aiWebHub.title, style = MaterialTheme.typography.titleMedium)
         Text(
-            "Official chats · Sign in with your existing account. Opens outside the agent browser.",
+            L.aiWebHub.description,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -48,11 +50,19 @@ internal fun AiWebHub() {
                         modifier = Modifier.weight(1f),
                         onClick = {
                             launchFailed = false
-                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(provider.url))
-                                .addCategory(Intent.CATEGORY_BROWSABLE)
-                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                             try {
-                                context.startActivity(intent)
+                                val browserPackage = CustomTabsClient.getPackageName(context, null)
+                                if (browserPackage == null) {
+                                    launchFailed = true
+                                } else {
+                                    val tab = CustomTabsIntent.Builder()
+                                        .setShowTitle(true)
+                                        .build()
+                                    // Explicit package avoids launching a provider's native app through an app link.
+                                    // No NEW_TASK flag: Back / close returns to AntiGem.
+                                    tab.intent.setPackage(browserPackage)
+                                    tab.launchUrl(context, Uri.parse(provider.url))
+                                }
                             } catch (_: ActivityNotFoundException) {
                                 launchFailed = true
                             } catch (_: SecurityException) {
@@ -67,7 +77,7 @@ internal fun AiWebHub() {
         }
         if (launchFailed) {
             Text(
-                "No compatible browser or app could open this link. Install or enable a browser.",
+                L.aiWebHub.noBrowser,
                 color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(top = 4.dp)

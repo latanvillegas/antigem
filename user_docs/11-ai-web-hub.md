@@ -1,18 +1,11 @@
-# AI Web Hub
+# AI Web Hub and Spanish
 
-Open the Browser screen and return to its home/new-tab page. AI Web Hub provides shortcuts to the official ChatGPT, Gemini, Claude, DeepSeek, Grok and Qwen chat websites.
+Open Browser → AI Web Hub. The six official chat websites now open in Android Custom Tabs, pinned to a compatible browser rather than a provider's standalone app. Close the tab or press Back to return to AntiGem. A browser owns the page and its authenticated session; cookies are shared with that browser, not copied into the agent WebView or CLI. A provider may still open an external authentication activity or restrict third-party access. No API key is required by this hub.
 
-Each shortcut launches Android's external HTTPS handler (a browser or compatible app). Sign in there using your existing provider account. The hub does not request an API key, copy session cookies, import chat history, or expose the page to AntiGem's Browser MCP.
+This is an in-app browsing experience, not a native chat client or embedded WebView. It requires a compatible browser (e.g. Chrome). Do not enter provider credentials in the agent browser or attempt to migrate browser cookies.
 
-Use the existing Agents settings for Codex, Antigravity, Claude Code and OpenCode. Those remain independent from the web chats and have their own provider limits. A web subscription does not grant unlimited CLI usage.
+Settings → Language → Spanish (Español, Latinoamérica) selects the bundled initial translation. 627 of 8315 keys have Spanish entries; remaining strings and security-protected texts fall back to English. Settings → Language → AI replies → App language changes agent reply-language preferences independently.
 
-To transfer context, copy the selected instructions or results manually. Do not paste credentials or automatically execute unreviewed chat output. Automatic chat-to-terminal execution is outside this initial change.
+Validation: verify a chat opens as a Custom Tab and returns to AntiGem; sign in normally, close and reopen to check browser session persistence. Check all six providers, Spanish selection and English fallback. Real provider login and device checks are still required. Codex and other CLI agents retain their existing authentication paths.
 
-## Validation checklist
-
-- Open the Browser home page and verify all six buttons.
-- Open ChatGPT and Gemini with a trusted browser or official app; verify existing account and history access.
-- Return to AntiGem and verify existing speed dial shortcuts, local previews and agent screens remain functional.
-- Verify provider pages are not added to AntiGem's Browser MCP tabs.
-- Verify graceful handling when no compatible handler is installed.
-- On the feature branch, run **Build & Publish Release** with `build_release=false` to validate the SDK, signing certificate and release task graph without compiling. After preflight succeeds, manually run with `build_release=true` to generate the signed ARM64 APK. Both repository signing secrets are required; the certificate is pinned to the fork owner's registered key. No debug APK is built. Host unit tests and device tests remain separate validations. GitHub Releases publication occurs only on `standalone`.
+CI preflight runs without creating an APK. Run Build & Publish Release with build_release=true only after preflight succeeds. The signed release uses the existing owner-held certificate and is uploaded as an artifact on the feature branch.
