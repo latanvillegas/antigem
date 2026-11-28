@@ -647,7 +647,7 @@
     "privateSpace.overview.open": "Abrir",
     "privateSpace.overview.notSetUp": "Sin configurar",
     "aiWebHub.title": "Centro de chats IA",
-    "aiWebHub.description": "Chats oficiales · Abre una pestaña segura e inicia sesión con tu cuenta. Cierra la pestaña para volver aquí.",
+    "aiWebHub.description": "Chats oficiales · Elige la vista integrada o una pestaña segura. Las sesiones de inicio de sesión son independientes.",
     "aiWebHub.noBrowser": "No hay un navegador compatible. Instala o habilita uno que admita pestañas personalizadas.",
     "aiWebHub.openChats": "Abrir chats web oficiales",
     "settings.dialog.configureYourAntigemExperience": "Configura tu experiencia con AntiGem",
@@ -854,6 +854,16 @@
     "browser.screen.cookiesLoginsHistoryAndAllTabs": "Cookies, sesiones, historial y todas las pestañas",
     "browser.screen.areYouSureYouWantTo": "¿Cerrar todas las pestañas y regresar al chat?",
     "browser.screen.anUnexpectedNetworkOrConnectionError": "Se produjo un error inesperado de red o conexión.",
-    "browser.screen.couldNotConnectToTheServer": "No se pudo conectar al servidor o mostrar la URL solicitada."
+    "browser.screen.couldNotConnectToTheServer": "No se pudo conectar al servidor o mostrar la URL solicitada.",
+    "aiWebHub.modeDescription": "La vista integrada experimental permanece dentro de AntiGem. Para cuentas sensibles usa el navegador seguro: la app y el terminal comparten un UID de Android. Algunos proveedores pueden impedir iniciar sesión en la vista.",
+    "aiWebHub.browserRequired": "Este proveedor o versión de Android requiere una pestaña segura. Inicia sesión allí; la sesión no se transfiere a la vista integrada.",
+    "aiWebHub.secureBrowser": "Navegador seguro",
+    "aiWebHub.embeddedMode": "Dentro de la app (experimental)",
+    "aiWebHub.exitViewer": "Cerrar",
+    "aiWebHub.webBack": "Atrás",
+    "aiWebHub.webReload": "Recargar",
+    "aiWebHub.noViewer": "La vista integrada no está disponible. Usa una pestaña segura.",
+    "aiWebHub.externalAuthTitle": "Inicio de sesión o enlace externo",
+    "aiWebHub.externalAuthMessage": "Este destino no está permitido en la vista integrada. Abre el proveedor en el navegador seguro para continuar. El navegador y la vista no comparten sesiones."
   }
 }

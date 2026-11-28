@@ -24,12 +24,12 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  BUILD_RELEASE: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/standalone') || (github.event_name == 'workflow_dispatch' && inputs.build_release) }}
+  BUILD_RELEASE: ${{ (github.event_name == 'push' && (github.ref == 'refs/heads/standalone' || (github.ref == 'refs/heads/feat/ai-web-hub' && contains(github.event.head_commit.message, '[build-release]')))) || (github.event_name == 'workflow_dispatch' && inputs.build_release) }}
 
 jobs:
   build-and-release:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 180
 
     steps:
       - name: Checkout Code
@@ -37,6 +37,7 @@ jobs:
         with:
           # full history: the app's "What's new" page is generated from every commit of version.json
           fetch-depth: 0
+          persist-credentials: false
 
       # termux-am (termux/TermuxAm): am.apk is built from it for ai.antigem. Only this submodule: the build does not
       # need the others (termux-api, termux-x11, antigem-vscode, antigem-chrome-extension, antigem_mini_apps,
@@ -84,6 +85,31 @@ jobs:
           echo "$CHANGELOG" >> $GITHUB_OUTPUT
           echo "EOF" >> $GITHUB_OUTPUT
 
+      - name: Set up Python for offline translation
+        if: env.BUILD_RELEASE == 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Generate Spanish translation candidate (no API)
+        if: env.BUILD_RELEASE == 'true'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/translation-venv"
+          "$RUNNER_TEMP/translation-venv/bin/pip" install --index-url https://download.pytorch.org/whl/cpu torch==2.8.0
+          "$RUNNER_TEMP/translation-venv/bin/pip" install transformers==4.56.2 sentencepiece==0.2.1 sacremoses==0.1.1
+          "$RUNNER_TEMP/translation-venv/bin/python" scripts/generate_spanish_candidate.py --output app/src/main/assets/i18n/es-auto.json --report "$RUNNER_TEMP/spanish-report.json"
+
+      - name: Upload Spanish draft and coverage report
+        if: always() && env.BUILD_RELEASE == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: spanish-translation-draft
+          path: |
+            app/src/main/assets/i18n/es-auto.json
+            ${{ runner.temp }}/spanish-report.json
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Restore release keystore
         env:
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
@@ -105,6 +131,7 @@ jobs:
           bash -n scripts/build_all_apks.sh scripts/setup_fork_signing.sh
           python3 scripts/test_verify_signer.py
           python3 scripts/validate_spanish.py
+          python3 scripts/generate_spanish_candidate.py --self-test
           python3 scripts/release_version.py code
           test -s gradle/wrapper/gradle-wrapper.jar
           test -s app/src/abi/arm64/assets/glibc-min-arm64.tar.xz

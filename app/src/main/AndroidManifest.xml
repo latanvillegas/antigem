@@ -74,6 +74,15 @@
             android:process=":crash"
             android:taskAffinity="${applicationId}.crash"
             android:theme="@style/Theme.Gemini" />
+        <!-- Official chat viewer: separate WebView profile, no agent browser bridge. -->
+        <activity
+            android:name=".ui.browser.OfficialWebChatActivity"
+            android:exported="false"
+            android:process=":webchats"
+            android:theme="@style/Theme.Gemini"
+            android:configChanges="uiMode|orientation|screenSize|screenLayout|smallestScreenSize"
+            android:windowSoftInputMode="adjustResize" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"

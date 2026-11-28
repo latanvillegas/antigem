@@ -8481,9 +8481,19 @@
     "updater.betaOffNotice.betaUpdatesTurnedOff": "Beta updates turned off",
     "updater.betaOffNotice.youreNowOnTheStableVersion": "You're now on the stable version v{versionName}.\n\nBeta updates turn off by themselves once a stable version is installed, so no one stays on betas without choosing them again. From now on you get the stable releases only.\n\nTo get the next betas, turn on Get beta updates again in Settings → Updates.",
     "aiWebHub.title": "AI Web Hub",
-    "aiWebHub.description": "Official chats · Open in a secure browser tab and sign in with your existing account. Close the tab to return here.",
+    "aiWebHub.description": "Official chats · Choose an embedded viewer or a secure browser tab. Browser sign-in sessions are separate.",
     "aiWebHub.noBrowser": "No compatible browser is available. Install or enable a browser that supports Custom Tabs.",
-    "aiWebHub.openChats": "Open official web chats"
+    "aiWebHub.openChats": "Open official web chats",
+    "aiWebHub.modeDescription": "The experimental embedded viewer stays inside AntiGem. For sensitive accounts use the secure browser: the app and terminal share an Android UID. Provider login may not work in the viewer.",
+    "aiWebHub.browserRequired": "This provider or Android version requires a secure browser tab. Sign in there; its session is not transferred into the embedded viewer.",
+    "aiWebHub.secureBrowser": "Secure browser",
+    "aiWebHub.embeddedMode": "Inside app (experimental)",
+    "aiWebHub.exitViewer": "Close",
+    "aiWebHub.webBack": "Back",
+    "aiWebHub.webReload": "Reload",
+    "aiWebHub.noViewer": "The embedded viewer is unavailable. Use a secure browser tab.",
+    "aiWebHub.externalAuthTitle": "External sign-in or link",
+    "aiWebHub.externalAuthMessage": "This destination is not allowed in the embedded viewer. Open the provider in a secure browser to continue. The browser and viewer do not share login sessions."
   },
   "notes": {
     "settings.language.aiOff": "Segmented button: the agent picks its reply language",

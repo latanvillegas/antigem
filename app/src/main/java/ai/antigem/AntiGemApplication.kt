@@ -57,6 +57,7 @@ class AntiGemApplication : Application(), coil.ImageLoaderFactory {
      */
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
+        if (isOfficialChatProcess()) return
         @Suppress("DEPRECATION")
         val keep = when {
             // in the background and Android wants memory back
@@ -74,8 +75,24 @@ class AntiGemApplication : Application(), coil.ImageLoaderFactory {
         }
     }
 
+    private fun isOfficialChatProcess(): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
+            getProcessName() == "$packageName:webchats"
+
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(base)
+        if (isOfficialChatProcess()) {
+            // Before content providers or any WebView initialization in this process.
+            android.webkit.WebView.setDataDirectorySuffix("official_chats")
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
+        if (isOfficialChatProcess()) {
+            ai.antigem.i18n.LanguageManager.init(this)
+            return
+        }
         // a crash opens the crash screen (with the report) instead of the app just vanishing
         ai.antigem.crash.CrashHandler.install(this)
         // the crash screen's own process needs none of the startup below
