@@ -1,0 +1,51 @@
+name: Staff debug validation
+
+on:
+  pull_request:
+    branches: [standalone]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: staff-debug-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  debug:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Fetch required submodule
+        run: git submodule update --init --depth 1 termux-am
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: agy_ide_bridge/go.mod
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Unit tests and ARM64 debug APK
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug -Pabi=arm64 -Pchroot=false
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: antigem-arm64-debug
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload unit test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: antigem-unit-test-reports
+          path: app/build/reports/tests/
+          if-no-files-found: ignore
+          retention-days: 7
