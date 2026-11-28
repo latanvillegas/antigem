@@ -70,9 +70,10 @@ jobs:
       - name: Restore release keystore
         env:
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
         run: |
-          if [ -z "$RELEASE_KEYSTORE_BASE64" ]; then
-            echo "::error::Configure RELEASE_KEYSTORE_BASE64 in repository Actions secrets before building."
+          if [ -z "$RELEASE_KEYSTORE_BASE64" ] || [ -z "$RELEASE_KEYSTORE_PASSWORD" ]; then
+            echo "::error::Configure RELEASE_KEYSTORE_BASE64 and RELEASE_KEYSTORE_PASSWORD in repository Actions secrets."
             exit 1
           fi
           umask 077
@@ -80,11 +81,15 @@ jobs:
           test -s app/release.jks
 
       - name: Release unit tests
+        env:
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
         run: |
           chmod +x gradlew scripts/build_all_apks.sh
           ./gradlew --no-daemon :app:testReleaseUnitTest -Pabi=arm64 -Pchroot=false
 
       - name: Build signed ARM64 release APK
+        env:
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
         run: ./scripts/build_all_apks.sh --release
 
       - name: Verify release APK signature

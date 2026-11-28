@@ -160,9 +160,10 @@ android {
     signingConfigs {
         create("release") {
             storeFile = file("release.jks")
-            storePassword = "123456"
+            storeType = "JKS"
+            storePassword = providers.environmentVariable("RELEASE_KEYSTORE_PASSWORD").orNull
             keyAlias = "antigem"
-            keyPassword = "123456"
+            keyPassword = providers.environmentVariable("RELEASE_KEYSTORE_PASSWORD").orNull
         }
     }
 

@@ -15,4 +15,4 @@ To transfer context, copy the selected instructions or results manually. Do not 
 - Return to AntiGem and verify existing speed dial shortcuts, local previews and agent screens remain functional.
 - Verify provider pages are not added to AntiGem's Browser MCP tabs.
 - Verify graceful handling when no compatible handler is installed.
-- Run the existing **Build & Publish Release** workflow on the feature branch to build and verify a signed ARM64 release APK. It requires the fork owner's `RELEASE_KEYSTORE_BASE64` Actions secret. The workflow uploads the release APK as an artifact, and publishes to GitHub Releases only when run on `standalone`. No debug APK is built.
+- Run the existing **Build & Publish Release** workflow on the feature branch to build and verify a signed ARM64 release APK. It requires the fork owner's `RELEASE_KEYSTORE_BASE64` and `RELEASE_KEYSTORE_PASSWORD` Actions secrets. The workflow uploads the release APK as an artifact, and publishes to GitHub Releases only when run on `standalone`. No debug APK is built.
