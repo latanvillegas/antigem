@@ -1474,6 +1474,9 @@ private fun SpeedDialHomeView(
             .padding(horizontal = 12.dp, vertical = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        AiWebHub()
+        Spacer(modifier = Modifier.height(20.dp))
+
         val itemsList = shortcuts
         val totalCount = itemsList.size + 1 // shortcuts + 1 add button
         val columns = 5

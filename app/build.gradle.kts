@@ -160,9 +160,10 @@ android {
     signingConfigs {
         create("release") {
             storeFile = file("release.jks")
-            storePassword = "123456"
+            storeType = "JKS"
+            storePassword = providers.environmentVariable("RELEASE_KEYSTORE_PASSWORD").orNull
             keyAlias = "antigem"
-            keyPassword = "123456"
+            keyPassword = providers.environmentVariable("RELEASE_KEYSTORE_PASSWORD").orNull
         }
     }
 
@@ -238,6 +239,8 @@ android {
 
     testOptions {
         unitTests.isReturnDefaultValues = true
+        // Compose Preview in AGP 9.5 requires Android resources in its host-test model.
+        unitTests.isIncludeAndroidResources = true
     }
 }
 
@@ -252,6 +255,7 @@ dependencies {
 
   // Core Android dependencies
   implementation(libs.androidx.core.ktx)
+  implementation("androidx.browser:browser:1.8.0")
   implementation(libs.androidx.lifecycle.runtime.ktx)
   implementation(libs.androidx.activity.compose)
   implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")

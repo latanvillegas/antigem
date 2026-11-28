@@ -20,9 +20,15 @@
   ],
   "is_critical": false,
   "beta": {
-    "version_code": 148,
-    "version_name": "2.0.5-beta.11",
+    "version_code": 151,
+    "version_name": "2.0.5-beta.14",
     "changelog": [
+      "Added an experimental app-owned web chat viewer with a separate WebView profile; secure browser sign-in remains available and is required for Gemini.",
+      "Release CI generates a separately labelled Spanish machine-translation draft, retaining reviewed texts and English security prompts.",
+      "Official web chats accessible directly from the Chat header, even when the local agent engine is stopped.",
+      "Expanded Spanish translations for Settings, language selection, chat controls and browser.",
+      "AI Web Hub uses secure browser Custom Tabs with shared browser sessions, returning to AntiGem on close.",
+      "Added initial built-in Spanish (Latin America) translation; untranslated and protected strings remain English.",
       "Home-screen scripts, like Termux:Widget: run your ~/.shortcuts scripts from the Scripts widget, a home-screen icon or \"AntiGem script\" in your launcher's widget list (Settings → Home screen). Scripts can stay in ~/scripts through a link, get their own icons from ~/.shortcuts/icons, and work in the Ubuntu chroot too",
       "Scripts can also go in the AntiGem icon's long-press menu, and on Android 11+ be Device controls buttons that show when a background script is done",
       "Terminal: change the extra keys above the keyboard (more rows, any keys, a ☰ key for the sessions menu, swipe-up keys, macros) and the CTRL shortcuts for sessions in Settings → Terminal → Extra keys and shortcuts. Your Termux settings can be imported",

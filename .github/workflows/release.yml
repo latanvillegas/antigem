@@ -4,16 +4,32 @@ on:
   push:
     branches:
       - standalone
+      - feat/ai-web-hub
     paths:
       - 'version.json'
+      - '.github/workflows/release.yml'
   workflow_dispatch:
+    inputs:
+      build_release:
+        description: 'Generate signed APK after preflight (false = preflight only)'
+        type: boolean
+        required: true
+        default: false
 
 permissions:
   contents: write
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  BUILD_RELEASE: ${{ (github.event_name == 'push' && (github.ref == 'refs/heads/standalone' || (github.ref == 'refs/heads/feat/ai-web-hub' && contains(github.event.head_commit.message, '[build-release]')))) || (github.event_name == 'workflow_dispatch' && inputs.build_release) }}
+
 jobs:
   build-and-release:
     runs-on: ubuntu-latest
+    timeout-minutes: 180
 
     steps:
       - name: Checkout Code
@@ -21,6 +37,7 @@ jobs:
         with:
           # full history: the app's "What's new" page is generated from every commit of version.json
           fetch-depth: 0
+          persist-credentials: false
 
       # termux-am (termux/TermuxAm): am.apk is built from it for ai.antigem. Only this submodule: the build does not
       # need the others (termux-api, termux-x11, antigem-vscode, antigem-chrome-extension, antigem_mini_apps,
@@ -38,6 +55,7 @@ jobs:
         uses: actions/setup-go@v5
         with:
           go-version-file: 'agy_ide_bridge/go.mod'
+          cache-dependency-path: 'agy_ide_bridge/go.sum'
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -67,43 +85,129 @@ jobs:
           echo "$CHANGELOG" >> $GITHUB_OUTPUT
           echo "EOF" >> $GITHUB_OUTPUT
 
-      - name: Restore Keystore from Secret
+      - name: Set up Python for offline translation
+        if: env.BUILD_RELEASE == 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Generate Spanish translation candidate (no API)
+        if: env.BUILD_RELEASE == 'true'
         run: |
-          if [ -z "${{ secrets.RELEASE_KEYSTORE_BASE64 }}" ]; then
-            echo "Error: RELEASE_KEYSTORE_BASE64 secret is missing in GitHub repository settings."
+          python3 -m venv "$RUNNER_TEMP/translation-venv"
+          "$RUNNER_TEMP/translation-venv/bin/pip" install --index-url https://download.pytorch.org/whl/cpu torch==2.8.0
+          "$RUNNER_TEMP/translation-venv/bin/pip" install transformers==4.56.2 sentencepiece==0.2.1 sacremoses==0.1.1
+          "$RUNNER_TEMP/translation-venv/bin/python" scripts/generate_spanish_candidate.py --output app/src/main/assets/i18n/es-auto.json --report "$RUNNER_TEMP/spanish-report.json"
+
+      - name: Upload Spanish draft and coverage report
+        if: always() && env.BUILD_RELEASE == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: spanish-translation-draft
+          path: |
+            app/src/main/assets/i18n/es-auto.json
+            ${{ runner.temp }}/spanish-report.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Restore release keystore
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$RELEASE_KEYSTORE_BASE64" ] || [ -z "$RELEASE_KEYSTORE_PASSWORD" ]; then
+            echo "::error::Configure RELEASE_KEYSTORE_BASE64 and RELEASE_KEYSTORE_PASSWORD in repository Actions secrets."
             exit 1
           fi
-          echo "${{ secrets.RELEASE_KEYSTORE_BASE64 }}" | base64 -d > app/release.jks
+          umask 077
+          printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 -d > app/release.jks
+          test -s app/release.jks
 
-      - name: Build Release APKs
+      - name: Preflight release inputs and signing certificate
+        env:
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
         run: |
           chmod +x gradlew scripts/build_all_apks.sh
-          ./scripts/build_all_apks.sh --release
+          bash -n scripts/build_all_apks.sh scripts/setup_fork_signing.sh
+          python3 scripts/test_verify_signer.py
+          python3 scripts/validate_spanish.py
+          python3 scripts/generate_spanish_candidate.py --self-test
+          python3 scripts/release_version.py code
+          test -s gradle/wrapper/gradle-wrapper.jar
+          test -s app/src/abi/arm64/assets/glibc-min-arm64.tar.xz
+          test -s agy_ide_bridge/go.mod
+          test -s agy_ide_bridge/go.sum
+          test -s termux-am/app/src/main/AndroidManifest.xml
+          command -v xz
+          command -v zip
+          keytool -exportcert -alias antigem -keystore app/release.jks -storetype JKS -storepass:env RELEASE_KEYSTORE_PASSWORD -file "$RUNNER_TEMP/antigem-release.der"
+          sha256sum "$RUNNER_TEMP/antigem-release.der" | cut -d ' ' -f 1 > "$RUNNER_TEMP/antigem-signing-sha256"
+          echo "Signing certificate SHA-256: $(cat "$RUNNER_TEMP/antigem-signing-sha256")"
+          test "$(cat "$RUNNER_TEMP/antigem-signing-sha256")" = "658185609177f85889fb2e82fe79362f3ec9459d8fa8746e7165db72df812983"
 
-      # R8 mapping of the arm64 APK, to decode its crash stack traces (retrace). The x86_64 build below
-      # writes the same path, so copy it now.
+      - name: Check required Android SDK platforms
+        run: |
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -n "$sdk"
+          sdkmanager="$(command -v sdkmanager || true)"
+          if [ -z "$sdkmanager" ]; then sdkmanager="$sdk/cmdline-tools/latest/bin/sdkmanager"; fi
+          test -x "$sdkmanager"
+          for platform in android-36 android-37.1; do
+            if [ ! -s "$sdk/platforms/$platform/android.jar" ]; then
+              "$sdkmanager" --install "platforms;$platform"
+            fi
+            test -s "$sdk/platforms/$platform/android.jar"
+          done
+
+      - name: Validate release task graph without compiling
+        env:
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+        run: |
+          ./gradlew --no-daemon --no-configuration-cache :app:assembleRelease -Pabi=arm64 -Pchroot=false --dry-run --console=plain
+
+      - name: Build signed ARM64 release APK
+        if: env.BUILD_RELEASE == 'true'
+        env:
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+        run: |
+          ./gradlew --no-daemon --no-configuration-cache :app:assembleRelease -Pabi=arm64 -Pchroot=false --stacktrace
+          mapfile -t apks < <(find app/build/outputs/apk/release -maxdepth 1 -type f -name '*.apk' | sort)
+          if [ "${#apks[@]}" -ne 1 ]; then
+            printf 'Expected exactly one release APK, found %s\n' "${#apks[@]}" >&2
+            exit 1
+          fi
+          mkdir -p output
+          cp "${apks[0]}" "output/AntiGem-${{ steps.version.outputs.tag }}.apk"
+
+      - name: Verify release APK signature
+        if: env.BUILD_RELEASE == 'true'
+        run: |
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -n "$sdk"
+          apksigner="$(find "$sdk/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -n "$apksigner"
+          apk="output/AntiGem-${{ steps.version.outputs.tag }}.apk"
+          test -s "$apk"
+          set -o pipefail
+          "$apksigner" verify --verbose --print-certs "$apk" | tee "$RUNNER_TEMP/antigem-apk-signature.txt"
+          python3 scripts/verify_signer.py "$RUNNER_TEMP/antigem-apk-signature.txt" "$RUNNER_TEMP/antigem-signing-sha256"
+          sha256sum "$apk"
+
       - name: Save arm64 R8 mapping
+        if: env.BUILD_RELEASE == 'true'
         run: zip -j "output/AntiGem-${{ steps.version.outputs.tag }}-mapping.zip" app/build/outputs/mapping/release/mapping.txt
 
-      # AntiGem-v<version>-chroot.apk: the arm64 app with the Ubuntu chroot's Linux bridge (rooted phones). The normal
-      # APK above leaves that bridge out and installs this one over itself from its chroot page; the chroot app's
-      # updater downloads this file.
-      - name: Build chroot Release APK
-        run: ./scripts/build_all_apks.sh --release --chroot
-
-      - name: Save chroot R8 mapping
-        run: zip -j "output/AntiGem-${{ steps.version.outputs.tag }}-chroot-mapping.zip" app/build/outputs/mapping/release/mapping.txt
-
-      # AntiGem-v<version>-x86_64.apk, for x86_64 devices (emulators, Intel/AMD Chromebooks), with the chroot's Linux
-      # bridge too; the x86_64 app's updater downloads this one. Its bridge links through the Android NDK's clang,
-      # which the runner has (ANDROID_NDK_HOME).
-      - name: Build x86_64 Release APK
-        run: ./scripts/build_all_apks.sh --release --x86_64
-
-      - name: Save x86_64 R8 mapping
-        run: zip -j "output/AntiGem-${{ steps.version.outputs.tag }}-x86_64-mapping.zip" app/build/outputs/mapping/release/mapping.txt
+      - name: Upload signed release APK
+        if: env.BUILD_RELEASE == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: antigem-arm64-release
+          path: output/AntiGem-*.apk
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Publish GitHub Release
+        if: env.BUILD_RELEASE == 'true' && github.ref == 'refs/heads/standalone'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.version.outputs.tag }}
@@ -116,3 +220,11 @@ jobs:
           files: output/*
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Preflight-only summary
+        if: success() && env.BUILD_RELEASE != 'true'
+        run: echo 'Release preflight passed. No APK generated. Unit tests not run in preflight.' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove signing material
+        if: always()
+        run: rm -f app/release.jks
