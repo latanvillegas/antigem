@@ -239,6 +239,8 @@ android {
 
     testOptions {
         unitTests.isReturnDefaultValues = true
+        // Compose Preview in AGP 9.5 requires Android resources in its host-test model.
+        unitTests.isIncludeAndroidResources = true
     }
 }
 

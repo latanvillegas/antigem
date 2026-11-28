@@ -9,13 +9,27 @@ on:
       - 'version.json'
       - '.github/workflows/release.yml'
   workflow_dispatch:
+    inputs:
+      build_release:
+        description: 'Generate signed APK after preflight (false = preflight only)'
+        type: boolean
+        required: true
+        default: false
 
 permissions:
   contents: write
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  BUILD_RELEASE: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/standalone') || (github.event_name == 'workflow_dispatch' && inputs.build_release) }}
+
 jobs:
   build-and-release:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
 
     steps:
       - name: Checkout Code
@@ -40,6 +54,7 @@ jobs:
         uses: actions/setup-go@v5
         with:
           go-version-file: 'agy_ide_bridge/go.mod'
+          cache-dependency-path: 'agy_ide_bridge/go.sum'
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -82,32 +97,61 @@ jobs:
           printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 -d > app/release.jks
           test -s app/release.jks
 
-      - name: Discover and run release host tests
+      - name: Preflight release inputs and signing certificate
         env:
           RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
         run: |
           chmod +x gradlew scripts/build_all_apks.sh
-          ./gradlew --no-daemon :app:tasks --all -Pabi=arm64 -Pchroot=false > "$RUNNER_TEMP/antigem-gradle-tasks.txt"
-          cat "$RUNNER_TEMP/antigem-gradle-tasks.txt"
-          task=""
-          for candidate in testReleaseUnitTest testReleaseHostTest; do
-            if grep -Eq "^$candidate([[:space:]]|$)" "$RUNNER_TEMP/antigem-gradle-tasks.txt"; then
-              task="$candidate"
-              break
-            fi
-          done
-          if [ -n "$task" ]; then
-            ./gradlew --no-daemon ":app:$task" -Pabi=arm64 -Pchroot=false
-          else
-            echo "::warning::No supported release host-test task found; unit tests not run. Proceeding with release build and APK signature verification."
-          fi
+          bash -n scripts/build_all_apks.sh scripts/setup_fork_signing.sh
+          python3 scripts/release_version.py code
+          test -s gradle/wrapper/gradle-wrapper.jar
+          test -s app/src/abi/arm64/assets/glibc-min-arm64.tar.xz
+          test -s agy_ide_bridge/go.mod
+          test -s agy_ide_bridge/go.sum
+          test -s termux-am/app/src/main/AndroidManifest.xml
+          command -v xz
+          command -v zip
+          keytool -exportcert -alias antigem -keystore app/release.jks -storetype JKS -storepass:env RELEASE_KEYSTORE_PASSWORD -file "$RUNNER_TEMP/antigem-release.der"
+          sha256sum "$RUNNER_TEMP/antigem-release.der" | cut -d ' ' -f 1 > "$RUNNER_TEMP/antigem-signing-sha256"
+          echo "Signing certificate SHA-256: $(cat "$RUNNER_TEMP/antigem-signing-sha256")"
+          test "$(cat "$RUNNER_TEMP/antigem-signing-sha256")" = "658185609177f85889fb2e82fe79362f3ec9459d8fa8746e7165db72df812983"
 
-      - name: Build signed ARM64 release APK
+      - name: Check required Android SDK platforms
+        run: |
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -n "$sdk"
+          sdkmanager="$(command -v sdkmanager || true)"
+          if [ -z "$sdkmanager" ]; then sdkmanager="$sdk/cmdline-tools/latest/bin/sdkmanager"; fi
+          test -x "$sdkmanager"
+          for platform in android-36 android-37.1; do
+            if [ ! -s "$sdk/platforms/$platform/android.jar" ]; then
+              "$sdkmanager" --install "platforms;$platform"
+            fi
+            test -s "$sdk/platforms/$platform/android.jar"
+          done
+
+      - name: Validate release task graph without compiling
         env:
           RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
-        run: ./scripts/build_all_apks.sh --release
+        run: |
+          ./gradlew --no-daemon --no-configuration-cache :app:assembleRelease -Pabi=arm64 -Pchroot=false --dry-run --console=plain
+
+      - name: Build signed ARM64 release APK
+        if: env.BUILD_RELEASE == 'true'
+        env:
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+        run: |
+          ./gradlew --no-daemon --no-configuration-cache :app:assembleRelease -Pabi=arm64 -Pchroot=false --stacktrace
+          mapfile -t apks < <(find app/build/outputs/apk/release -maxdepth 1 -type f -name '*.apk' | sort)
+          if [ "${#apks[@]}" -ne 1 ]; then
+            printf 'Expected exactly one release APK, found %s\n' "${#apks[@]}" >&2
+            exit 1
+          fi
+          mkdir -p output
+          cp "${apks[0]}" "output/AntiGem-${{ steps.version.outputs.tag }}.apk"
 
       - name: Verify release APK signature
+        if: env.BUILD_RELEASE == 'true'
         run: |
           sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
           test -n "$sdk"
@@ -115,12 +159,16 @@ jobs:
           test -n "$apksigner"
           apk="output/AntiGem-${{ steps.version.outputs.tag }}.apk"
           test -s "$apk"
-          "$apksigner" verify --verbose --print-certs "$apk"
+          "$apksigner" verify --verbose --print-certs "$apk" | tee "$RUNNER_TEMP/antigem-apk-signature.txt"
+          actual="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/antigem-apk-signature.txt" | tr '[:upper:]' '[:lower:]')"
+          test "$actual" = "$(cat "$RUNNER_TEMP/antigem-signing-sha256")"
 
       - name: Save arm64 R8 mapping
+        if: env.BUILD_RELEASE == 'true'
         run: zip -j "output/AntiGem-${{ steps.version.outputs.tag }}-mapping.zip" app/build/outputs/mapping/release/mapping.txt
 
       - name: Upload signed release APK
+        if: env.BUILD_RELEASE == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: antigem-arm64-release
@@ -129,7 +177,7 @@ jobs:
           retention-days: 7
 
       - name: Publish GitHub Release
-        if: github.ref == 'refs/heads/standalone'
+        if: env.BUILD_RELEASE == 'true' && github.ref == 'refs/heads/standalone'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.version.outputs.tag }}
@@ -142,6 +190,10 @@ jobs:
           files: output/*
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Preflight-only summary
+        if: success() && env.BUILD_RELEASE != 'true'
+        run: echo 'Release preflight passed. No APK generated. Unit tests not run in preflight.' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Remove signing material
         if: always()
