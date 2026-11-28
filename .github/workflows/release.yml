@@ -103,6 +103,7 @@ jobs:
         run: |
           chmod +x gradlew scripts/build_all_apks.sh
           bash -n scripts/build_all_apks.sh scripts/setup_fork_signing.sh
+          python3 scripts/test_verify_signer.py
           python3 scripts/release_version.py code
           test -s gradle/wrapper/gradle-wrapper.jar
           test -s app/src/abi/arm64/assets/glibc-min-arm64.tar.xz
@@ -159,9 +160,10 @@ jobs:
           test -n "$apksigner"
           apk="output/AntiGem-${{ steps.version.outputs.tag }}.apk"
           test -s "$apk"
+          set -o pipefail
           "$apksigner" verify --verbose --print-certs "$apk" | tee "$RUNNER_TEMP/antigem-apk-signature.txt"
-          actual="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/antigem-apk-signature.txt" | tr '[:upper:]' '[:lower:]')"
-          test "$actual" = "$(cat "$RUNNER_TEMP/antigem-signing-sha256")"
+          python3 scripts/verify_signer.py "$RUNNER_TEMP/antigem-apk-signature.txt" "$RUNNER_TEMP/antigem-signing-sha256"
+          sha256sum "$apk"
 
       - name: Save arm64 R8 mapping
         if: env.BUILD_RELEASE == 'true'
