@@ -4,8 +4,10 @@ on:
   push:
     branches:
       - standalone
+      - feat/ai-web-hub
     paths:
       - 'version.json'
+      - '.github/workflows/release.yml'
   workflow_dispatch:
 
 permissions:
