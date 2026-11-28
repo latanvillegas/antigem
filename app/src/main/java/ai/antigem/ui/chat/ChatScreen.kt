@@ -1939,6 +1939,23 @@ fun ChatScreen(
                 } else null
             )
         }
+        var showWebChats by rememberSaveable { mutableStateOf(false) }
+        if (showWebChats) {
+            AlertDialog(
+                onDismissRequest = { showWebChats = false },
+                title = { Text(L.aiWebHub.title) },
+                text = {
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        ai.antigem.ui.browser.AiWebHub(showTitle = false)
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { showWebChats = false }) {
+                        Text(L.common.close)
+                    }
+                }
+            )
+        }
         Scaffold(
             snackbarHost = {},
             topBar = {
@@ -2283,6 +2300,15 @@ fun ChatScreen(
                         }
                     },
                     actions = {
+                        if (!isInFloatingWindow) {
+                            IconButton(onClick = { showWebChats = true }) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Language,
+                                    contentDescription = L.aiWebHub.openChats,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
                         // Browser, Terminal and the IDE are in the floating switcher (always on)
                         if (isInFloatingWindow) {
                             IconButton(onClick = onMinimizeWindow) {

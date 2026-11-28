@@ -20,9 +20,11 @@
   ],
   "is_critical": false,
   "beta": {
-    "version_code": 149,
-    "version_name": "2.0.5-beta.12",
+    "version_code": 150,
+    "version_name": "2.0.5-beta.13",
     "changelog": [
+      "Official web chats accessible directly from the Chat header, even when the local agent engine is stopped.",
+      "Expanded Spanish translations for Settings, language selection, chat controls and browser.",
       "AI Web Hub uses secure browser Custom Tabs with shared browser sessions, returning to AntiGem on close.",
       "Added initial built-in Spanish (Latin America) translation; untranslated and protected strings remain English.",
       "Home-screen scripts, like Termux:Widget: run your ~/.shortcuts scripts from the Scripts widget, a home-screen icon or \"AntiGem script\" in your launcher's widget list (Settings → Home screen). Scripts can stay in ~/scripts through a link, get their own icons from ~/.shortcuts/icons, and work in the Ubuntu chroot too",

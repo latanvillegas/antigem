@@ -27,14 +27,14 @@ import androidx.compose.ui.unit.dp
  * Browser credentials remain in the browser, outside the agent-controlled WebView.
  */
 @Composable
-internal fun AiWebHub() {
+internal fun AiWebHub(showTitle: Boolean = true) {
     val context = LocalContext.current
     var launchFailed by remember { mutableStateOf(false) }
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Text(L.aiWebHub.title, style = MaterialTheme.typography.titleMedium)
+        if (showTitle) Text(L.aiWebHub.title, style = MaterialTheme.typography.titleMedium)
         Text(
             L.aiWebHub.description,
             style = MaterialTheme.typography.bodySmall,

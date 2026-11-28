@@ -104,6 +104,7 @@ jobs:
           chmod +x gradlew scripts/build_all_apks.sh
           bash -n scripts/build_all_apks.sh scripts/setup_fork_signing.sh
           python3 scripts/test_verify_signer.py
+          python3 scripts/validate_spanish.py
           python3 scripts/release_version.py code
           test -s gradle/wrapper/gradle-wrapper.jar
           test -s app/src/abi/arm64/assets/glibc-min-arm64.tar.xz

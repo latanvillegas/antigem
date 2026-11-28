@@ -8482,7 +8482,8 @@
     "updater.betaOffNotice.youreNowOnTheStableVersion": "You're now on the stable version v{versionName}.\n\nBeta updates turn off by themselves once a stable version is installed, so no one stays on betas without choosing them again. From now on you get the stable releases only.\n\nTo get the next betas, turn on Get beta updates again in Settings → Updates.",
     "aiWebHub.title": "AI Web Hub",
     "aiWebHub.description": "Official chats · Open in a secure browser tab and sign in with your existing account. Close the tab to return here.",
-    "aiWebHub.noBrowser": "No compatible browser is available. Install or enable a browser that supports Custom Tabs."
+    "aiWebHub.noBrowser": "No compatible browser is available. Install or enable a browser that supports Custom Tabs.",
+    "aiWebHub.openChats": "Open official web chats"
   },
   "notes": {
     "settings.language.aiOff": "Segmented button: the agent picks its reply language",
